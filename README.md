@@ -60,6 +60,26 @@ Copy the **EXTERNAL-IP** from the end of the pipeline 3 or 4 log:
 ## GitOps demo (optional, for the evaluator)
 Edit `k8s/apps/*.yaml` on GitHub (e.g. change `replicas: 1` to `2`) and commit. Flux applies it within about 1 minute, and pipeline 04 also re-runs.
 
+## Shut everything down (stop spending credits)
+1. Portal → **Resource groups** → **`lnerb1201-rg`** → **Delete resource group** → type the name → **Delete**. This removes AKS, PostgreSQL, ACR, ACI, Key Vault, the VNet and the public IP. `lnerb1201-aks-nodes-rg` disappears automatically about 10 minutes later. Delete it by hand if it doesn't.
+2. Delete **`lnerb1201-tfstate-rg`** the same way, so a rebuild starts clean.
+3. Portal → **Policy → Assignments** → delete these 4 (they're free, but a rebuild fails with "already exists" if they're left):
+   **Require tag Application on resources**, **Require tag Owner on resources**, **Allowed locations - Central, South, West India**, **Network interfaces should not have public IPs**.
+4. Portal → **Key vaults → Manage deleted vaults** → subscription **Azure subscription 1** → tick **`lnerb1201-kv`** → **Purge**. Otherwise the name stays reserved for 7 days.
+
+**Keep** (free): the Azure DevOps org and its pipelines, the GitHub repo, the `VisualStudioOnline-…` resource group (DevOps billing link) and `NetworkWatcherRG`.
+**Check:** Portal → **Cost Management → Cost analysis**. The daily cost should be about 0 from the next day.
+
+## Rebuild later (about 45 minutes)
+In Azure DevOps, run the pipelines in this order (**Pipelines → open → Run pipeline → Run**):
+1. `02-infra-terraform` (~25 min)
+2. `01-build-push-images` (~10 min, because the new ACR starts empty)
+3. `03-ingress-nginx-helm` (~2 min). **Note the new EXTERNAL-IP**, because the public IP changes.
+4. `04-flux-gitops-deploy` (~10 min)
+
+Then open `http://<new IP>/emp/` and `http://<new IP>/to-do/`.
+After a rebuild, the PostgreSQL password is new. Re-add your own Key Vault access policy (Step 6) and update your credentials file. Data entered in the apps before the teardown is gone.
+
 ## If something fails
 | Error in log | Fix |
 |---|---|
