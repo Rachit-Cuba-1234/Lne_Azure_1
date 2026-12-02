@@ -21,12 +21,22 @@ steps:
       inlineScript: |
         $ErrorActionPreference = 'Stop'
         $tags = 'Application=LNE-TaskTracker', 'Owner=lne-devops'
+        function Check($step) { if ($LASTEXITCODE) { Write-Host "##[error]FAILED: $step"; exit 1 } }
+
+        # --- Register the Azure services this project uses (safe to repeat) ---
+        foreach ($p in 'Microsoft.Storage','Microsoft.Network','Microsoft.Compute','Microsoft.ContainerService',
+                       'Microsoft.ContainerRegistry','Microsoft.ContainerInstance','Microsoft.DBforPostgreSQL',
+                       'Microsoft.KeyVault','Microsoft.KubernetesConfiguration','Microsoft.PolicyInsights',
+                       'Microsoft.OperationalInsights','Microsoft.ManagedIdentity') {
+          az provider register -n $p --wait -o none; Check "register $p"
+        }
 
         # --- Remote state storage (bootstrapped by script, not by hand) ---
-        az group create -n $(tfStateRg) -l $(location) --tags $tags -o none
+        az group create -n $(tfStateRg) -l $(location) --tags $tags -o none; Check 'create state resource group'
         az storage account create -n $(tfStateAccount) -g $(tfStateRg) -l $(location) --sku Standard_LRS --min-tls-version TLS1_2 --allow-blob-public-access false --tags $tags -o none
-        $key = az storage account keys list -n $(tfStateAccount) -g $(tfStateRg) --query [0].value -o tsv
-        az storage container create -n tfstate --account-name $(tfStateAccount) --account-key $key -o none
+        Check 'create state storage account (if the name is taken, change prefix - see README)'
+        $key = az storage account keys list -n $(tfStateAccount) -g $(tfStateRg) --query [0].value -o tsv; Check 'read storage key'
+        az storage container create -n tfstate --account-name $(tfStateAccount) --account-key $key -o none; Check 'create tfstate container'
         $env:ARM_ACCESS_KEY = $key
 
         # --- Install Terraform if the agent doesn't have it ---
