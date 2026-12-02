@@ -1,0 +1,50 @@
+# Q2 - Terraform: Azure Policy assignments + VNet, ACR, private AKS, ACI, PostgreSQL (+ db), Key Vault, private endpoints
+trigger:
+  branches: { include: [main] }
+  paths: { include: [terraform/*] }
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - template: vars.yml
+
+steps:
+  - task: AzureCLI@2
+    displayName: Terraform init / plan / apply
+    inputs:
+      azureSubscription: $(serviceConnection)
+      scriptType: pscore
+      scriptLocation: inlineScript
+      addSpnToEnvironment: true
+      workingDirectory: terraform
+      inlineScript: |
+        $ErrorActionPreference = 'Stop'
+        $tags = 'Application=LNE-TaskTracker', 'Owner=lne-devops'
+
+        # --- Remote state storage (bootstrapped by script, not by hand) ---
+        az group create -n $(tfStateRg) -l $(location) --tags $tags -o none
+        az storage account create -n $(tfStateAccount) -g $(tfStateRg) -l $(location) --sku Standard_LRS --min-tls-version TLS1_2 --allow-blob-public-access false --tags $tags -o none
+        $key = az storage account keys list -n $(tfStateAccount) -g $(tfStateRg) --query [0].value -o tsv
+        az storage container create -n tfstate --account-name $(tfStateAccount) --account-key $key -o none
+        $env:ARM_ACCESS_KEY = $key
+
+        # --- Install Terraform if the agent doesn't have it ---
+        if (-not (Get-Command terraform -ErrorAction SilentlyContinue)) {
+          curl -sSLo tf.zip https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip
+          unzip -o -q tf.zip -d $HOME/tfbin; $env:PATH = "$HOME/tfbin:" + $env:PATH
+        }
+
+        # --- Auth for the azurerm provider (works for workload-identity or secret based service connections) ---
+        $env:ARM_CLIENT_ID = $env:servicePrincipalId
+        $env:ARM_TENANT_ID = $env:tenantId
+        $env:ARM_SUBSCRIPTION_ID = az account show --query id -o tsv
+        if ($env:idToken) { $env:ARM_USE_OIDC = 'true'; $env:ARM_OIDC_TOKEN = $env:idToken }
+        else { $env:ARM_CLIENT_SECRET = $env:servicePrincipalKey }
+
+        terraform init -input=false -backend-config="resource_group_name=$(tfStateRg)" -backend-config="storage_account_name=$(tfStateAccount)" -backend-config="container_name=tfstate" -backend-config="key=lne.tfstate"
+        if ($LASTEXITCODE) { exit 1 }
+        terraform validate; if ($LASTEXITCODE) { exit 1 }
+        terraform plan -input=false -var "prefix=$(prefix)" -out tfplan; if ($LASTEXITCODE) { exit 1 }
+        terraform apply -input=false -auto-approve tfplan; if ($LASTEXITCODE) { exit 1 }
+        terraform output

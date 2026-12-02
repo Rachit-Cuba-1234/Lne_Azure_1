@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tasktracker-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: tasktracker-frontend }
+  template:
+    metadata:
+      labels: { app: tasktracker-frontend }
+    spec:
+      containers:
+        - name: frontend
+          image: lnerb1201acr.azurecr.io/tasktracker-frontend:latest
+          imagePullPolicy: Always
+          ports: [{ containerPort: 80 }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 80 }
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tasktracker-frontend
+spec:
+  selector: { app: tasktracker-frontend }
+  ports: [{ port: 80, targetPort: 80 }]

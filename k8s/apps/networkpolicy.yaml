@@ -1,0 +1,15 @@
+# Backend accepts traffic ONLY from the Task Tracker frontend pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-allow-frontend-only
+spec:
+  podSelector:
+    matchLabels: { app: tasktracker-backend }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: tasktracker-frontend }
+      ports:
+        - { protocol: TCP, port: 3001 }

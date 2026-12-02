@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: notes-app }
+  template:
+    metadata:
+      labels: { app: notes-app }
+    spec:
+      containers:
+        - name: notes
+          image: lnerb1201acr.azurecr.io/notes-app:latest
+          imagePullPolicy: Always
+          ports: [{ containerPort: 5000 }]
+          readinessProbe:
+            httpGet: { path: /to-do/, port: 5000 }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notes-app
+spec:
+  selector: { app: notes-app }
+  ports: [{ port: 80, targetPort: 5000 }]
