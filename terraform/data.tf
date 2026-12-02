@@ -10,7 +10,7 @@ resource "azurerm_postgresql_flexible_server" "pg" {
   resource_group_name           = azurerm_resource_group.main.name
   location                      = var.location
   version                       = "16"
-  sku_name                      = "B_Standard_B1ms"
+  sku_name                      = "GP_Standard_D2ds_v5" # Burstable B1ms not offered in centralindia for this subscription
   storage_mb                    = 32768
   administrator_login           = "pgadmin"
   administrator_password        = random_password.pg.result
