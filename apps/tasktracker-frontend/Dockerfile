@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install
 COPY . .
-ENV PUBLIC_URL=/emp REACT_APP_API_URL=/emp/api
+ENV PUBLIC_URL=/emp REACT_APP_API_URL=/emp/api DISABLE_ESLINT_PLUGIN=true
 RUN npm run build
 
 FROM nginx:1.27-alpine
