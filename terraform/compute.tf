@@ -22,7 +22,7 @@ resource "azurerm_kubernetes_cluster" "aks" {
   default_node_pool {
     name           = "system"
     node_count     = 2
-    vm_size        = "Standard_D2s_v3"
+    vm_size        = "Standard_D2s_v5"
     vnet_subnet_id = azurerm_subnet.aks.id
     tags           = var.tags
     upgrade_settings {
